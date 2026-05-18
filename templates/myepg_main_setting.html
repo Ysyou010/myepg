@@ -8,17 +8,17 @@
 <nav>
   {{ macros.m_tab_head_start() }}
     {{ macros.m_tab_head('normal', '설정', true) }}
-    {{ macros.m_tab_head('custom_logo_tab', '로고 추가', false) }}
+    {{ macros.m_tab_head('logo_add', '로고 추가', false) }}
     {{ macros.m_tab_head('auto', '자동', false) }}
   {{ macros.m_tab_head_end() }}
 </nav>
-
 <form id='setting' name='setting'>
 <div class="tab-content" id="nav-tabContent">
-    
     {{ macros.m_tab_content_start('normal', true) }}
+      <!-- {{ macros.info_text_go('api_epg', 'EPG', value=arg['api_epg']) }} -->
       {{ macros.info_text_go('api_epgall', 'EPGALL', value=arg['api_epgall']) }}
       
+      <!-- 수정된 부분: (크기: x MB) 텍스트 추가 -->
       {{ macros.info_text_and_buttons('epg_updated_time', '', [['make_epg_btn', '다시 만들기']], value='만든 시간 : ' + arg['epg_updated_time'] + ' (크기: ' + arg['epg_file_size'] + ')', desc=None) }}
       
       {{ macros.m_hr() }}
@@ -41,6 +41,7 @@
       {{ macros.setting_input_text('epg_fetch_limit', 'EPG 수집 기간 (일)', value=arg['epg_fetch_limit'], desc=['EPG 정보를 며칠 치 가져올지 일(Day) 단위로 설정합니다.', '기본값은 2이며, 값을 너무 크게(예: 7 이상) 설정하면 생성 속도가 매우 느려지거나 서버에서 차단될 수 있습니다.']) }}
       {{ macros.m_hr() }}
 
+      <!-- 제공자 선택 영역 (class="collapse" 복구) -->
       <div id="use_alive_m3u_div" class="collapse">
       {{ macros.setting_checkbox('KT', 'KT', value=arg['KT']) }}
       {{ macros.setting_checkbox('LG', 'LG', value=arg['LG']) }}
@@ -58,9 +59,8 @@
     {{ macros.m_tab_content_end() }}  
 
 
-    <!-- ================= 로고 추가 탭 시작 ================= -->
-    {{ macros.m_tab_content_start('custom_logo_tab', false) }}
-      
+    <!-- ================= 2. 로고 추가 탭 시작 ================= -->
+    {{ macros.m_tab_content_start('logo_add', false) }}
       <div class="card mt-3 mb-3">
         <div class="card-header"><strong>커스텀 로고 개별 추가</strong></div>
         <div class="card-body">
@@ -154,6 +154,7 @@
     {{ macros.m_tab_content_end() }}
     <!-- ================= 로고 추가 탭 끝 ================= -->
 
+
     {{ macros.m_tab_content_start('auto', false) }}
       {{ macros.global_setting_scheduler_button(arg['is_include'], arg['is_running']) }}
       {{ macros.setting_input_text('main_interval', '스케쥴링 실행 정보', value=arg['main_interval'], col='3', desc=['Inverval(minute 단위)이나 Cron 설정']) }}
@@ -164,7 +165,7 @@
 
 <script type="text/javascript">
 $(document).ready(function(){
-  // 프레임워크 내장 함수 정상 호출
+  // 프레임워크 내장 함수 정상 호출 (자바스크립트 문법 적용)
   use_collapse("use_alive_m3u", true);
 });
 
@@ -176,24 +177,20 @@ $('#use_alive_m3u').change(function() {
 // 설정 파일 삭제 버튼
 $("body").on('click', '#delete_setting_file_btn', function(e){
   e.preventDefault();
-  if (typeof globalSendCommand === 'function') {
-    globalSendCommand('delete_setting_file', null, null, null, function(ret){
-      $('#epg_updated_time').html(`만든 시간 :  (크기: 파일 없음)`);
-    });
-  }
+  globalSendCommand('delete_setting_file', null, null, null, function(ret){
+    $('#epg_updated_time').html(`만든 시간 :  (크기: 파일 없음)`);
+  });
 });
 
 // EPG 다시 만들기 버튼
 $("body").on('click', '#make_epg_btn', function(e){
   e.preventDefault();
-  if (typeof globalSendCommand === 'function') {
-    globalSendCommand('make_epg', null, null, null, function(ret){
-      $('#epg_updated_time').html(`만든 시간 : ${ret.updated_time} (크기: ${ret.file_size})`);
-    });
-  }
+  globalSendCommand('make_epg', null, null, null, function(ret){
+    $('#epg_updated_time').html(`만든 시간 : ${ret.updated_time} (크기: ${ret.file_size})`);
+  });
 });
 
-// --- 커스텀 로고 삭제 로직 (SJVA 제이쿼리 방식 준수) ---
+// --- 추가된 기능: 커스텀 로고 삭제 로직 ---
 $("body").on('click', '.btn-delete-logo', function(e){
   e.preventDefault();
   var cname = $(this).data('cname');
@@ -217,7 +214,7 @@ $("body").on('click', '.btn-delete-logo', function(e){
   }
 });
 
-// --- 커스텀 로고 업로드 로직 (SJVA 제이쿼리 방식 준수) ---
+// --- 추가된 기능: 커스텀 로고 업로드 등록 로직 ---
 $("body").on('click', '#btn-custom-logo-upload', function(e){
   e.preventDefault();
   
@@ -272,6 +269,5 @@ $("body").on('click', '#btn-custom-logo-upload', function(e){
     setResult('저장 실패: ' + err, true);
   });
 });
-
 </script>
 {% endblock %}
