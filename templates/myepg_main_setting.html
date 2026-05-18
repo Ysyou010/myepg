@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 
+<!-- 상단 짤림 현상 방지를 위해 pt-3 (위쪽 여백) 클래스가 포함된 div로 전체를 감쌉니다. -->
+<div class="pt-3">
+
 {{ macros.m_button_group([['globalSettingSaveBtn', '설정 저장'], ['globalOneExecuteBtn', '1회 실행'], ['globalImmediatelyExecuteBtn', '즉시 실행']])}}
 {{ macros.m_row_start('5') }}
 {{ macros.m_row_end() }}
@@ -165,9 +168,21 @@
 </div>
 </form>
 
+</div> <!-- pt-3 끝 -->
+
 <script type="text/javascript">
 $(document).ready(function(){
   use_collapse("use_alive_m3u", true);
+
+  // --- 새로고침 시 탭 기억 기능 추가 ---
+  if (window.location.hash) {
+    $("nav .nav-link[href='" + window.location.hash + "']").tab('show');
+  }
+});
+
+// 사용자가 탭을 클릭할 때마다 주소창의 해시(hash)를 업데이트합니다.
+$("nav .nav-link").on("click", function() {
+  window.location.hash = $(this).attr("href");
 });
 
 $('#use_alive_m3u').change(function() {
@@ -215,7 +230,7 @@ document.body.addEventListener('click', function(e) {
       .then(function(resp) { return resp.json(); })
       .then(function(data) {
         if (data.ret === 'success') {
-          // 화면을 다시 로드하여 지워진 목록을 즉시 갱신합니다.
+          // 삭제 후 같은 탭 유지를 위해 해시값 보존 상태로 리로드
           window.location.reload(); 
         } else {
           alert('삭제 실패: ' + data.msg);
@@ -279,7 +294,7 @@ document.body.addEventListener('click', function(e) {
         setResult(data.msg || '저장 실패', true);
         return;
       }
-      // 성공하면 팝업 띄우고 화면을 새로고침하여 로고 목록(테이블)을 바로 보여줌
+      // 성공하면 팝업 띄우고 같은 탭 유지를 위해 해시값 보존 상태로 리로드
       alert('등록 및 저장이 완료되었습니다.');
       window.location.reload();
     })
