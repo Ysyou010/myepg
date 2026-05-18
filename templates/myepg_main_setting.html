@@ -8,11 +8,15 @@
 <nav>
   {{ macros.m_tab_head_start() }}
     {{ macros.m_tab_head('normal', '설정', true) }}
+    <!-- 로고 추가 탭 신규 생성 -->
+    {{ macros.m_tab_head('logo_add', '로고 추가', false) }}
     {{ macros.m_tab_head('auto', '자동', false) }}
   {{ macros.m_tab_head_end() }}
 </nav>
 <form id='setting' name='setting'>
 <div class="tab-content" id="nav-tabContent">
+    
+    <!-- ================= 1. 설정 탭 ================= -->
     {{ macros.m_tab_content_start('normal', true) }}
       {{ macros.info_text_go('api_epgall', 'EPGALL', value=arg['api_epgall']) }}
       
@@ -51,7 +55,13 @@
       {{ macros.m_hr() }}
       </div>
       
-      <!-- 커스텀 로고 개별 추가 UI 시작 -->
+      {{ macros.setting_buttons([['delete_setting_file_btn', '삭제']], left='EPG2XML 설정 파일 삭제', desc=['file 폴더 삭제 ( Channel.json / epg2xml.json / xmltv.xml )'] ) }}
+
+    {{ macros.m_tab_content_end() }}  
+
+
+    <!-- ================= 2. 로고 추가 탭 ================= -->
+    {{ macros.m_tab_content_start('logo_add', false) }}
       <div class="card mt-3 mb-3">
         <div class="card-header"><strong>커스텀 로고 개별 추가</strong></div>
         <div class="card-body">
@@ -92,16 +102,16 @@
           </div>
         </div>
       </div>
-      <!-- 커스텀 로고 개별 추가 UI 끝 -->
+    {{ macros.m_tab_content_end() }}
 
-      {{ macros.setting_buttons([['delete_setting_file_btn', '삭제']], left='EPG2XML 설정 파일 삭제', desc=['file 폴더 삭제 ( Channel.json / epg2xml.json / xmltv.xml )'] ) }}
 
-    {{ macros.m_tab_content_end() }}  
+    <!-- ================= 3. 자동 탭 ================= -->
     {{ macros.m_tab_content_start('auto', false) }}
       {{ macros.global_setting_scheduler_button(arg['is_include'], arg['is_running']) }}
       {{ macros.setting_input_text('main_interval', '스케쥴링 실행 정보', value=arg['main_interval'], col='3', desc=['Inverval(minute 단위)이나 Cron 설정']) }}
       {{ macros.setting_checkbox('main_auto_start', '시작시 자동실행', value=arg['main_auto_start'], desc='On : 시작시 자동으로 스케쥴러에 등록됩니다.') }}
     {{ macros.m_tab_content_end() }}
+
 </div>
 </form>
 
