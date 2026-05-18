@@ -260,12 +260,23 @@ class MYEPG:
             make_directory(file_folder_path)
             cls.check_epg2xml(epg2xml_json_path)  
 
-            # --- 에러 원인 제거: FETCH_LIMIT를 json에서 안전하게 삭제 ---
+            # --- 에러 해결: FETCH_LIMIT를 각 제공자 블록 내부에 올바르게 삽입 ---
             epg2xml_json = load_json(epg2xml_json_path)
-            if epg2xml_json and 'FETCH_LIMIT' in epg2xml_json:
-                del epg2xml_json['FETCH_LIMIT']
+            if epg2xml_json:
+                # 1. 이전 단계에서 잘못 삽입되어 에러를 유발하는 최상단 찌꺼기 삭제
+                if 'FETCH_LIMIT' in epg2xml_json:
+                    del epg2xml_json['FETCH_LIMIT']
+                
+                # 2. 사용자 설정값을 가져와서 모든 제공자(KT, WAVVE 등) 설정 안에 각각 꽂아줌
+                fetch_limit = ModelSetting.get('epg_fetch_limit')
+                if fetch_limit and fetch_limit.isdigit():
+                    limit_val = int(fetch_limit)
+                    for provider_key in epg2xml_json.keys():
+                        if isinstance(epg2xml_json[provider_key], dict):
+                            epg2xml_json[provider_key]['FETCH_LIMIT'] = limit_val
+                            
                 save_json(epg2xml_json_path, epg2xml_json)
-            # ------------------------------------
+            # ----------------------------------------------------------------------
 
             cls.set_wavve_providers(epg2xml_json_path)
             cls.update_channels(epg2xml_json_path, channel_json_path)
@@ -410,8 +421,6 @@ class MYEPG:
     def make_epg2xml(cls, epg2xml_path):
         logger.info("make_epg2xml() start")
 
-        # os.chdir(os.path.join(os.path.dirname(__file__), 'epg2xml'))
-        # command = ['python', '-m', 'epg2xml', 'run', '--config', epg2xml_path, '--parallel']
         command = ['epg2xml', 'run', '--config', epg2xml_path, '--parallel']
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
             for line in proc.stderr:
@@ -424,8 +433,6 @@ class MYEPG:
     def update_channels(cls, epg2xml_path, channel_path):
         P.logger.info('update_channels() start')
 
-        # os.chdir(os.path.join(os.path.dirname(__file__), 'epg2xml'))
-        # command = ['python', '-m', 'epg2xml', 'update_channels', '--config', epg2xml_path, '--channelfile', channel_path, '--parallel']
         command = ['epg2xml', 'update_channels', '--config', epg2xml_path, '--channelfile', channel_path, '--parallel']
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
             for line in proc.stderr:
@@ -438,14 +445,8 @@ class MYEPG:
     def make_xmltv(cls, epg2xml_path, channel_path, xml_path):
         logger.info('make_xmltv() start')
 
-        # --- 명령어에 --limit 옵션을 직접 추가 ---
-        fetch_limit = ModelSetting.get('epg_fetch_limit')
-        if not fetch_limit or not fetch_limit.isdigit():
-            fetch_limit = '2'
-
-        # os.chdir(os.path.join(os.path.dirname(__file__), 'epg2xml'))
-        # command = ['python', '-m', 'epg2xml', 'run', '--config', epg2xml_path, '--channelfile', channel_path, '--xmlfile', xml_path, '--parallel']
-        command = ['epg2xml', 'run', '--config', epg2xml_path, '--channelfile', channel_path, '--xmlfile', xml_path, '--limit', fetch_limit, '--parallel']
+        # --limit 옵션을 제거하고 다시 정상적인 명령어로 되돌립니다.
+        command = ['epg2xml', 'run', '--config', epg2xml_path, '--channelfile', channel_path, '--xmlfile', xml_path, '--parallel']
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
             for line in proc.stderr:
                 print_log(line)
