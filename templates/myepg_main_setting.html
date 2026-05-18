@@ -15,7 +15,9 @@
 <div class="tab-content" id="nav-tabContent">
     {{ macros.m_tab_content_start('normal', true) }}
       {{ macros.info_text_go('api_epgall', 'EPGALL', value=arg['api_epgall']) }}
+      
       {{ macros.info_text_and_buttons('epg_updated_time', '', [['make_epg_btn', '다시 만들기']], value='만든 시간 : ' + arg['epg_updated_time'] + ' (크기: ' + arg['epg_file_size'] + ')', desc=None) }}
+      
       {{ macros.m_hr() }}
 
       {{ macros.setting_checkbox('block_wavve', 'WAVVE 요청 차단', value=arg['block_wavve'], 
@@ -165,8 +167,8 @@ $("body").on('click', '#make_epg_btn', function(e){
 
     setResult('업로드 중...', false);
     
-    // myepg의 백엔드 주소로 정확히 POST 하도록 수정
-    fetch('/{{ arg["package_name"] }}/ajax/upload_custom_logo', {
+    // 이 부분이 핵심! myepg의 백엔드 주소로 정확히 POST 하도록 'main/' 경로 추가
+    fetch('/{{ arg["package_name"] }}/ajax/main/upload_custom_logo', {
       method: 'POST',
       body: formData
     })
