@@ -165,8 +165,8 @@ $("body").on('click', '#make_epg_btn', function(e){
 
     setResult('업로드 중...', false);
     
-    // myepg의 백엔드 주소로 정확히 POST 하도록 수정
-    fetch('/{{ arg["package_name"] }}/ajax/upload_custom_logo', {
+    // myepg의 백엔드 주소로 정확히 POST 하도록 수정 (ajax/main/ 경로)
+    fetch('/{{ arg["package_name"] }}/ajax/main/upload_custom_logo', {
       method: 'POST',
       body: formData
     })
