@@ -101,30 +101,39 @@ class ModuleMain(PluginModuleBase):
                 standard_name = req.form.get('standard_name', '').strip()
                 aka_name = req.form.get('aka_name', '').strip()
                 logo_file = req.files.get('logo_file')
+                logo_url = req.form.get('logo_url', '').strip()
 
-                if not source_name or not logo_file:
-                    return jsonify({'ret': 'error', 'msg': '원본 채널명과 로고 파일은 필수입니다.'})
-
-                ext = os.path.splitext(logo_file.filename)[1].lower()
-                if ext not in CUSTOM_LOGO_ALLOWED_EXTS:
-                    return jsonify({'ret': 'error', 'msg': '지원하지 않는 이미지 확장자입니다.'})
-
-                file_data = logo_file.read()
-                if not file_data:
-                    return jsonify({'ret': 'error', 'msg': '업로드한 파일이 비어 있습니다.'})
-                if len(file_data) > CUSTOM_LOGO_MAX_BYTES:
-                    return jsonify({'ret': 'error', 'msg': '로고 파일은 5MB 이하만 업로드할 수 있습니다.'})
-
-                logo_dir = os.path.join(os.path.dirname(__file__), 'file', 'logos')
-                os.makedirs(logo_dir, exist_ok=True)
+                if not source_name:
+                    return jsonify({'ret': 'error', 'msg': '원본 채널명은 필수입니다.'})
                 
-                safe_name = "".join([c for c in source_name if c.isalnum() or c in [' ', '_']]).replace(" ", "_")
-                filename = f"{safe_name}{ext}"
-                filepath = os.path.join(logo_dir, filename)
+                if not logo_file and not logo_url:
+                    return jsonify({'ret': 'error', 'msg': '로고 파일이나 URL 중 하나는 입력해야 합니다.'})
 
-                with open(filepath, 'wb') as f:
-                    f.write(file_data)
+                filename = None
+                
+                # 파일이 첨부된 경우
+                if logo_file:
+                    ext = os.path.splitext(logo_file.filename)[1].lower()
+                    if ext not in CUSTOM_LOGO_ALLOWED_EXTS:
+                        return jsonify({'ret': 'error', 'msg': '지원하지 않는 이미지 확장자입니다.'})
 
+                    file_data = logo_file.read()
+                    if not file_data:
+                        return jsonify({'ret': 'error', 'msg': '업로드한 파일이 비어 있습니다.'})
+                    if len(file_data) > CUSTOM_LOGO_MAX_BYTES:
+                        return jsonify({'ret': 'error', 'msg': '로고 파일은 5MB 이하만 업로드할 수 있습니다.'})
+
+                    logo_dir = os.path.join(os.path.dirname(__file__), 'file', 'logos')
+                    os.makedirs(logo_dir, exist_ok=True)
+                    
+                    safe_name = "".join([c for c in source_name if c.isalnum() or c in [' ', '_']]).replace(" ", "_")
+                    filename = f"{safe_name}{ext}"
+                    filepath = os.path.join(logo_dir, filename)
+
+                    with open(filepath, 'wb') as f:
+                        f.write(file_data)
+
+                # 장부(JSON)에 기록
                 logo_db_path = os.path.join(os.path.dirname(__file__), 'file', 'custom_logos.json')
                 db_data = {}
                 if os.path.exists(logo_db_path):
@@ -134,17 +143,23 @@ class ModuleMain(PluginModuleBase):
                     except:
                         pass
                 
-                db_data[source_name] = {
+                entry_data = {
                     'standard_name': standard_name,
                     'aka_name': aka_name,
-                    'filename': filename,
                     'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 }
+                
+                if logo_url:
+                    entry_data['logo_url'] = logo_url
+                if filename:
+                    entry_data['filename'] = filename
+                    
+                db_data[source_name] = entry_data
                 
                 with open(logo_db_path, 'w', encoding='utf-8') as f:
                     json.dump(db_data, f, ensure_ascii=False, indent=2)
 
-                return jsonify({'ret': 'success', 'msg': '로고 파일 저장 완료'})
+                return jsonify({'ret': 'success', 'msg': '로고 정보 저장 완료'})
 
             # --- 추가: 업로드된 로고 삭제 라우터 ---
             elif sub == 'delete_custom_logo':
