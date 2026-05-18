@@ -2,11 +2,9 @@
 {% block content %}
 
 {{ macros.m_button_group([['globalSettingSaveBtn', '설정 저장'], ['globalOneExecuteBtn', '1회 실행'], ['globalImmediatelyExecuteBtn', '즉시 실행']])}}
-<!-- 원래 프레임워크 기본 여백인 5로 되돌려 레이아웃 깨짐을 방지합니다. -->
 {{ macros.m_row_start('5') }}
 {{ macros.m_row_end() }}
 
-<!-- 탭 구성: 설정, 로고 추가, 자동 -->
 <nav>
   {{ macros.m_tab_head_start() }}
     {{ macros.m_tab_head('normal', '설정', true) }}
@@ -18,7 +16,6 @@
 <form id='setting' name='setting'>
 <div class="tab-content" id="nav-tabContent">
     
-    <!-- ================= 1. 설정 탭 ================= -->
     {{ macros.m_tab_content_start('normal', true) }}
       {{ macros.info_text_go('api_epgall', 'EPGALL', value=arg['api_epgall']) }}
       {{ macros.info_text_and_buttons('epg_updated_time', '', [['make_epg_btn', '다시 만들기']], value='만든 시간 : ' + arg['epg_updated_time'] + ' (크기: ' + arg['epg_file_size'] + ')', desc=None) }}
@@ -42,7 +39,6 @@
       {{ macros.setting_input_text('epg_fetch_limit', 'EPG 수집 기간 (일)', value=arg['epg_fetch_limit'], desc=['EPG 정보를 며칠 치 가져올지 일(Day) 단위로 설정합니다.', '기본값은 2이며, 값을 너무 크게(예: 7 이상) 설정하면 생성 속도가 매우 느려지거나 서버에서 차단될 수 있습니다.']) }}
       {{ macros.m_hr() }}
 
-      <!-- 제공자 선택 영역 -->
       <div id="use_alive_m3u_div" class="collapse">
       {{ macros.setting_checkbox('KT', 'KT', value=arg['KT']) }}
       {{ macros.setting_checkbox('LG', 'LG', value=arg['LG']) }}
@@ -59,10 +55,8 @@
     {{ macros.m_tab_content_end() }}  
 
 
-    <!-- ================= 2. 로고 추가 탭 ================= -->
     {{ macros.m_tab_content_start('logo', false) }}
       
-      <!-- 커스텀 로고 업로드 영역 -->
       <div class="card mt-3 mb-3">
         <div class="card-header"><strong>커스텀 로고 개별 추가</strong></div>
         <div class="card-body">
@@ -106,7 +100,6 @@
         </div>
       </div>
 
-      <!-- 등록된 로고 목록 표시 영역 -->
       <div class="card mt-4 mb-3">
         <div class="card-header"><strong>등록된 커스텀 로고 목록</strong></div>
         <div class="card-body">
@@ -157,7 +150,6 @@
     {{ macros.m_tab_content_end() }}
 
 
-    <!-- ================= 3. 자동 탭 ================= -->
     {{ macros.m_tab_content_start('auto', false) }}
       {{ macros.global_setting_scheduler_button(arg['is_include'], arg['is_running']) }}
       {{ macros.setting_input_text('main_interval', '스케쥴링 실행 정보', value=arg['main_interval'], col='3', desc=['Inverval(minute 단위)이나 Cron 설정']) }}
@@ -172,9 +164,9 @@ document.addEventListener("DOMContentLoaded", function() {
     use_collapse("use_alive_m3u", true);
   }
 
-  // --- 새로고침 시 탭 기억 기능 (주소창 건드리지 않고 sessionStorage 사용) ---
+  // --- 새로고침 시 탭 기억 기능 (안전장치 추가됨) ---
   var savedTab = sessionStorage.getItem('myepg_saved_tab');
-  if (savedTab) {
+  if (savedTab && savedTab.startsWith('#')) {
     var activeTab = document.querySelector("nav .nav-link[href='" + savedTab + "']");
     if (activeTab) {
       if (typeof $ !== 'undefined' && $(activeTab).tab) {
@@ -185,11 +177,14 @@ document.addEventListener("DOMContentLoaded", function() {
     }
   }
 
-  // 사용자가 탭을 클릭할 때마다 조용히 임시 저장소에만 기록
+  // 사용자가 '진짜 탭(#으로 시작)'을 클릭할 때만 임시 저장소에 기록합니다.
   var navLinks = document.querySelectorAll("nav .nav-link");
   navLinks.forEach(function(link) {
     link.addEventListener("click", function() {
-      sessionStorage.setItem('myepg_saved_tab', this.getAttribute("href"));
+      var href = this.getAttribute("href");
+      if (href && href.startsWith('#')) {
+        sessionStorage.setItem('myepg_saved_tab', href);
+      }
     });
   });
 
