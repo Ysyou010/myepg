@@ -1,11 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 
-<!-- 상단 짤림 현상 방지를 위해 pt-3 (위쪽 여백) 클래스가 포함된 div로 전체를 감쌉니다. -->
-<div class="pt-3">
-
 {{ macros.m_button_group([['globalSettingSaveBtn', '설정 저장'], ['globalOneExecuteBtn', '1회 실행'], ['globalImmediatelyExecuteBtn', '즉시 실행']])}}
-{{ macros.m_row_start('5') }}
+<!-- 짤림 현상 방지를 위해 SJVA 기본 매크로인 m_row_start의 여백 값을 5에서 25로 넉넉하게 늘렸습니다. -->
+{{ macros.m_row_start('25') }}
 {{ macros.m_row_end() }}
 
 <!-- 탭 구성: 설정, 로고 추가, 자동 -->
@@ -167,8 +165,6 @@
     {{ macros.m_tab_content_end() }}
 </div>
 </form>
-
-</div> <!-- pt-3 끝 -->
 
 <script type="text/javascript">
 document.addEventListener("DOMContentLoaded", function() {
