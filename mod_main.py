@@ -11,8 +11,7 @@ package_name = P.package_name
 ModelSetting = P.ModelSetting
 scheduler = F.scheduler
 
-# --- 타 플러그인에서 학습한 로고 검증 상속 ---
-CUSTOM_LOGO_MAX_BYTES = 5 * 1024 * 1024  # 5MB 용량 제한
+CUSTOM_LOGO_MAX_BYTES = 5 * 1024 * 1024  
 CUSTOM_LOGO_ALLOWED_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']
 
 class ModuleMain(PluginModuleBase):
@@ -44,7 +43,6 @@ class ModuleMain(PluginModuleBase):
         arg['package_name'] = package_name
         arg['api_epgall'] = ToolUtil.make_apikey_url(f"/{package_name}/api/epgall")
         
-        # xmltv.xml 파일 크기 계산
         xmltv_path = os.path.join(os.path.dirname(__file__), 'file', 'xmltv.xml')
         if os.path.exists(xmltv_path):
             size_bytes = os.path.getsize(xmltv_path)
@@ -52,11 +50,9 @@ class ModuleMain(PluginModuleBase):
         else:
             arg['epg_file_size'] = "파일 없음"
 
-        # 로고가 저장되는 폴더 경로
         logo_dir = os.path.join(os.path.dirname(__file__), 'file', 'logos')
         arg['custom_logo_asset_dir'] = logo_dir
 
-        # --- 커스텀 로고 목록을 읽어와서 화면으로 전달 ---
         logo_db_path = os.path.join(os.path.dirname(__file__), 'file', 'custom_logos.json')
         custom_logos = {}
         if os.path.exists(logo_db_path):
@@ -66,7 +62,6 @@ class ModuleMain(PluginModuleBase):
             except Exception as e:
                 logger.error(f'Failed to load custom_logos: {str(e)}')
         arg['custom_logos'] = custom_logos
-        # ------------------------------------------------
 
         if sub == 'setting':
             arg['is_include'] = scheduler.is_include(self.get_scheduler_name())
@@ -99,7 +94,6 @@ class ModuleMain(PluginModuleBase):
             if sub == 'upload_custom_logo':
                 source_name = req.form.get('source_channel_name', '').strip()
                 standard_name = req.form.get('standard_name', '').strip()
-                aka_name = req.form.get('aka_name', '').strip()
                 logo_file = req.files.get('logo_file')
                 logo_url = req.form.get('logo_url', '').strip()
 
@@ -111,7 +105,7 @@ class ModuleMain(PluginModuleBase):
 
                 filename = None
                 
-                # 파일이 첨부된 경우
+                # 파일이 업로드된 경우 처리
                 if logo_file:
                     ext = os.path.splitext(logo_file.filename)[1].lower()
                     if ext not in CUSTOM_LOGO_ALLOWED_EXTS:
@@ -133,7 +127,7 @@ class ModuleMain(PluginModuleBase):
                     with open(filepath, 'wb') as f:
                         f.write(file_data)
 
-                # 장부(JSON)에 기록
+                # JSON 장부 기록 처리
                 logo_db_path = os.path.join(os.path.dirname(__file__), 'file', 'custom_logos.json')
                 db_data = {}
                 if os.path.exists(logo_db_path):
@@ -143,9 +137,9 @@ class ModuleMain(PluginModuleBase):
                     except:
                         pass
                 
+                # 저장할 데이터 조립
                 entry_data = {
                     'standard_name': standard_name,
-                    'aka_name': aka_name,
                     'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 }
                 
@@ -159,9 +153,8 @@ class ModuleMain(PluginModuleBase):
                 with open(logo_db_path, 'w', encoding='utf-8') as f:
                     json.dump(db_data, f, ensure_ascii=False, indent=2)
 
-                return jsonify({'ret': 'success', 'msg': '로고 정보 저장 완료'})
+                return jsonify({'ret': 'success', 'msg': '로고 등록 완료'})
 
-            # --- 추가: 업로드된 로고 삭제 라우터 ---
             elif sub == 'delete_custom_logo':
                 channel_name = req.form.get('channel_name', '').strip()
                 if not channel_name:
@@ -178,7 +171,6 @@ class ModuleMain(PluginModuleBase):
                 
                 if channel_name in db_data:
                     filename = db_data[channel_name].get('filename')
-                    # 파일 시스템에서 삭제
                     if filename:
                         logo_path = os.path.join(os.path.dirname(__file__), 'file', 'logos', filename)
                         if os.path.exists(logo_path):
@@ -186,14 +178,13 @@ class ModuleMain(PluginModuleBase):
                                 os.remove(logo_path)
                             except Exception as e:
                                 logger.warning(f"Failed to delete logo image: {str(e)}")
-                    # JSON 장부에서 삭제
+                    
                     del db_data[channel_name]
                     with open(logo_db_path, 'w', encoding='utf-8') as f:
                         json.dump(db_data, f, ensure_ascii=False, indent=2)
                     
                     return jsonify({'ret': 'success', 'msg': '로고가 삭제되었습니다.'})
                 return jsonify({'ret': 'error', 'msg': '해당 로고를 찾을 수 없습니다.'})
-            # -------------------------------------
                 
         except Exception as e:
             logger.error(f'Exception:{str(e)}')
