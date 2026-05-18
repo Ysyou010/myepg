@@ -5,8 +5,8 @@ import re
 import shutil
 from datetime import datetime
 import requests
+import xml.etree.ElementTree as ET
 
-# import xml.etree.ElementTree as ET
 # from copy import deepcopy
 # from pathlib import Path
 
@@ -16,6 +16,7 @@ try:
 except ImportError:
     from yaml import Loader
 
+from tool import ToolUtil
 from framework.init_main import Framework
 FRAMEWORK = Framework.get_instance()
 SystemModelSetting = FRAMEWORK.SystemModelSetting
@@ -203,6 +204,48 @@ class MYEPG:
         return current_priority
 
     @classmethod
+    def apply_custom_logos(cls, xml_path):
+        """생성된 xmltv 파일에 커스텀 로고를 덮어씌웁니다."""
+        try:
+            logger.info('apply_custom_logos() start')
+            logo_db_path = os.path.join(os.path.dirname(__file__), 'file', 'custom_logos.json')
+            
+            if not os.path.exists(logo_db_path) or not os.path.exists(xml_path):
+                return
+            
+            custom_logos = load_json(logo_db_path)
+            if not custom_logos:
+                return
+
+            tree = ET.parse(xml_path)
+            root = tree.getroot()
+            changed = False
+            
+            for channel in root.findall('channel'):
+                display_names = [dn.text for dn in channel.findall('display-name') if dn.text]
+                for cname in display_names:
+                    if cname in custom_logos:
+                        filename = custom_logos[cname].get('filename')
+                        if filename:
+                            icon = channel.find('icon')
+                            if icon is None:
+                                icon = ET.SubElement(channel, 'icon')
+                            
+                            # API를 통해 로고 이미지를 서비스할 수 있는 URL을 생성합니다.
+                            logo_url = ToolUtil.make_apikey_url(f"/{P.package_name}/api/logo?filename={filename}")
+                            icon.set('src', logo_url)
+                            changed = True
+                            break
+            
+            if changed:
+                tree.write(xml_path, encoding='UTF-8', xml_declaration=True)
+                logger.info('apply_custom_logos() successfully updated custom logos.')
+            
+            logger.info('apply_custom_logos() end')
+        except Exception as e:
+            logger.exception(f'Exception in apply_custom_logos: {str(e)}')
+
+    @classmethod
     def epg_update_script(cls):
         try:
             logger.info('epg_update_script start()')
@@ -217,6 +260,14 @@ class MYEPG:
             make_directory(file_folder_path)
             cls.check_epg2xml(epg2xml_json_path)  
 
+            # --- 사용자 설정 FETCH_LIMIT 적용 ---
+            epg2xml_json = load_json(epg2xml_json_path)
+            fetch_limit = ModelSetting.get('epg_fetch_limit')
+            if fetch_limit and fetch_limit.isdigit():
+                epg2xml_json['FETCH_LIMIT'] = int(fetch_limit)
+                save_json(epg2xml_json_path, epg2xml_json)
+            # ------------------------------------
+
             cls.set_wavve_providers(epg2xml_json_path)
             cls.update_channels(epg2xml_json_path, channel_json_path)
             
@@ -224,6 +275,8 @@ class MYEPG:
                 cls.set_my_channels(epg2xml_json_path, channel_json_path)
                 delete_file(xmltv_xml_path)
                 cls.make_xmltv(epg2xml_json_path, channel_json_path, xmltv_xml_path)                
+                # --- 커스텀 로고 덮어씌우기 ---
+                cls.apply_custom_logos(xmltv_xml_path)
             else:
                 logger.error('No channel.json file')
 
