@@ -7,9 +7,6 @@ from datetime import datetime
 import requests
 import xml.etree.ElementTree as ET
 
-# from copy import deepcopy
-# from pathlib import Path
-
 import yaml
 try:
     from yaml import CLoader as Loader
@@ -29,27 +26,20 @@ logger = P.logger
 
 urls = []
 providers = ['KT', 'LG', 'SK', 'DAUM', 'NAVER', 'WAVVE', 'TVING', 'SPOTV']
-# priority 리스트는 DB에서 동적으로 가져오도록 수정되어 삭제되었습니다.
-
         
 class M3uParser:
     def __init__(self, text):
         self.text = text
         self.tracks = []
 
-
     def readM3u(self):
         self.readAllLines()
         self.parseFile()
         return self.tracks
 
-
     def readAllLines(self):
         self.lines = self.text.splitlines()
-        # logger.info(self.lines)
-        # logger.info(len(self.lines))
         return len(self.lines)
-
 
     def parseFile(self):
         numLine = len(self.lines)
@@ -57,7 +47,6 @@ class M3uParser:
             line = self.lines[n]
             if line[0] == "#":
                 self.manageLine(n)
-
 
     def manageLine(self, n):
         lineInfo = self.lines[n]
@@ -77,7 +66,6 @@ class M3uParser:
             chnum = m.group(1)
             m = re.search("[,](?!.*[,])(.*?)$", lineInfo)
             title = m.group(1)
-            # logger.debug(id+"||"+name+"||"+logo+"||"+group+"||"+chno+"||"+chnum+"||"+title)
             
             track = {
                 "title": title,
@@ -97,7 +85,6 @@ def get_m3u_channels(m3u_url) -> list:
     channel_names = []
     try:
         response = requests.get(m3u_url, timeout=30)
-        # logger.info(f'get_m3u_channels() : {response.status_code} / {response.reason}')
         response.raise_for_status()
         channel_names += [track['tvg-name'] for track in M3uParser(response.text).readM3u()]
         return channel_names
@@ -176,7 +163,6 @@ def get_wavve_proxy() -> str:
 def print_log(line):
     pattern = "([0-9]+)/*([0-9]+)/*([0-9]+)\s*([0-9]+):*([0-9]+):*([0-9]+)\s"
     try:
-        # logger.error(line[:].strip()) 
         if re.search(pattern, line) == None:
             logger.error(line[:].strip())                 
         else:           
@@ -189,15 +175,12 @@ class MYEPG:
 
     @classmethod
     def get_priority(cls):
-        # DB에 저장된 사용자의 우선순위 값을 가져옵니다.
         priority_str = ModelSetting.get('custom_priority')
         if priority_str:
-            # 쉼표(,) 기준으로 나누고 공백을 제거하여 대문자 리스트로 만듭니다.
             current_priority = [p.strip().upper() for p in priority_str.split(',') if p.strip()]
         else:
             current_priority = ['WAVVE', 'TVING', 'SPOTV', 'KT', 'LG', 'SK', 'DAUM', 'NAVER']
         
-        # WAVVE 차단 옵션이 켜져 있으면 리스트에서 WAVVE를 뺍니다.
         if ModelSetting.get_bool('block_wavve') and 'WAVVE' in current_priority:
             current_priority.remove('WAVVE')
             
@@ -205,7 +188,7 @@ class MYEPG:
 
     @classmethod
     def apply_custom_logos(cls, xml_path):
-        """생성된 xmltv 파일에 커스텀 로고를 덮어씌웁니다."""
+        """생성된 xmltv 파일에 커스텀 로고(또는 외부 URL)를 덮어씌웁니다."""
         try:
             logger.info('apply_custom_logos() start')
             logo_db_path = os.path.join(os.path.dirname(__file__), 'file', 'custom_logos.json')
@@ -229,7 +212,7 @@ class MYEPG:
                         filename = custom_logos[cname].get('filename')
                         final_url = ''
                         
-                        # URL이 있으면 URL을 최우선으로, 없으면 로컬 파일 경로를 사용
+                        # URL이 입력되었으면 우선 적용, 아니면 업로드된 파일 적용
                         if logo_url:
                             final_url = logo_url
                         elif filename:
@@ -263,18 +246,14 @@ class MYEPG:
             channel_json_path = os.path.join(file_folder_path, 'Channel.json') 
             xmltv_xml_path = os.path.join(file_folder_path, 'xmltv.xml')
 
-            # delete_directory(file_folder_path)
             make_directory(file_folder_path)
             cls.check_epg2xml(epg2xml_json_path)  
 
-            # --- 에러 해결: FETCH_LIMIT를 각 제공자 블록 내부에 올바르게 삽입 ---
             epg2xml_json = load_json(epg2xml_json_path)
             if epg2xml_json:
-                # 1. 이전 단계에서 잘못 삽입되어 에러를 유발하는 최상단 찌꺼기 삭제
                 if 'FETCH_LIMIT' in epg2xml_json:
                     del epg2xml_json['FETCH_LIMIT']
                 
-                # 2. 사용자 설정값을 가져와서 모든 제공자(KT, WAVVE 등) 설정 안에 각각 꽂아줌
                 fetch_limit = ModelSetting.get('epg_fetch_limit')
                 if fetch_limit and fetch_limit.isdigit():
                     limit_val = int(fetch_limit)
@@ -283,7 +262,6 @@ class MYEPG:
                             epg2xml_json[provider_key]['FETCH_LIMIT'] = limit_val
                             
                 save_json(epg2xml_json_path, epg2xml_json)
-            # ----------------------------------------------------------------------
 
             cls.set_wavve_providers(epg2xml_json_path)
             cls.update_channels(epg2xml_json_path, channel_json_path)
@@ -292,7 +270,6 @@ class MYEPG:
                 cls.set_my_channels(epg2xml_json_path, channel_json_path)
                 delete_file(xmltv_xml_path)
                 cls.make_xmltv(epg2xml_json_path, channel_json_path, xmltv_xml_path)                
-                # --- 커스텀 로고 덮어씌우기 ---
                 cls.apply_custom_logos(xmltv_xml_path)
             else:
                 logger.error('No channel.json file')
@@ -337,39 +314,28 @@ class MYEPG:
             channel_json = load_json(channel_path)
 
             if not ModelSetting.get_bool('use_alive_m3u'):
-                # 기존 방식 
                 for provider in providers:
-                    # logger.info(f'{provider} : {ModelSetting.get_bool(provider)}')
                     if ModelSetting.get_bool(provider):
                         epg2xml_json[provider]['MY_CHANNELS'] = channel_json[provider]['CHANNELS']
                     else:
                         epg2xml_json[provider]['MY_CHANNELS'] =[]
             else:
-                # 2024-01-30 alive m3u 채널명으로 추가
                 for provider in providers:
                     epg2xml_json[provider]['MY_CHANNELS'] = []
-                    # logger.info(f'reset_my_channels() : {provider}')
                     
                 url = ModelSetting.get('alive_m3uall_url').strip()
-                # logger.info(url)
                 m3u_channels = []
                 m3u_channels = get_m3u_channels(url)
 
-                # 중복제거  
-                # (ex: MBN, TV CHOSUN, 채널A, 연합뉴스TV, YTN, SBS Biz, SBS M, MBN 플러스, LIFETIME, ANIBOX ...)
                 m3u_channels = list(dict.fromkeys(m3u_channels))   
-                # logger.info(m3u_channels)
 
-                # 동적으로 설정된 우선순위를 가져와서 매칭 진행
                 current_priority = cls.get_priority()
                 for p in current_priority:
-                    # 안전장치: 혹시 입력한 이름이 channel_json에 없으면 건너뛰기
                     if p not in channel_json: continue 
                     
                     for channel in channel_json[p]['CHANNELS']:
                         for channel_name in m3u_channels:
                             if channel['Name'] == channel_name:
-                                # logger.info(f"priority: {p} : {channel_name}")
                                 epg2xml_json[p]['MY_CHANNELS'].append(channel)
                                 m3u_channels.remove(channel_name)
 
@@ -390,12 +356,11 @@ class MYEPG:
         try: 
             current_priority = cls.get_priority()
             for p in current_priority:
-                # 안전장치
                 if p not in channel_list: continue 
                 
                 for channel in channel_list[p]['CHANNELS']:
-                    if channel['Name'] == value:        # EBS2, KBS1, KBS2
-                        channel['Id'] = key             # EBS 2, 1TV, 2TV
+                    if channel['Name'] == value:        
+                        channel['Id'] = key             
                         logger.info(channel)
                         epg2xml_list[p]['MY_CHANNELS'].append(channel)
                         return 
@@ -452,7 +417,6 @@ class MYEPG:
     def make_xmltv(cls, epg2xml_path, channel_path, xml_path):
         logger.info('make_xmltv() start')
 
-        # --limit 옵션을 제거하고 다시 정상적인 명령어로 되돌립니다.
         command = ['epg2xml', 'run', '--config', epg2xml_path, '--channelfile', channel_path, '--xmlfile', xml_path, '--parallel']
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
             for line in proc.stderr:
