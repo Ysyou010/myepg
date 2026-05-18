@@ -14,12 +14,8 @@
 <form id='setting' name='setting'>
 <div class="tab-content" id="nav-tabContent">
     {{ macros.m_tab_content_start('normal', true) }}
-      <!-- {{ macros.info_text_go('api_epg', 'EPG', value=arg['api_epg']) }} -->
       {{ macros.info_text_go('api_epgall', 'EPGALL', value=arg['api_epgall']) }}
-      
-      <!-- 수정된 부분: (크기: x MB) 텍스트 추가 -->
       {{ macros.info_text_and_buttons('epg_updated_time', '', [['make_epg_btn', '다시 만들기']], value='만든 시간 : ' + arg['epg_updated_time'] + ' (크기: ' + arg['epg_file_size'] + ')', desc=None) }}
-      
       {{ macros.m_hr() }}
 
       {{ macros.setting_checkbox('block_wavve', 'WAVVE 요청 차단', value=arg['block_wavve'], 
@@ -40,7 +36,7 @@
       {{ macros.setting_input_text('epg_fetch_limit', 'EPG 수집 기간 (일)', value=arg['epg_fetch_limit'], desc=['EPG 정보를 며칠 치 가져올지 일(Day) 단위로 설정합니다.', '기본값은 2이며, 값을 너무 크게(예: 7 이상) 설정하면 생성 속도가 매우 느려지거나 서버에서 차단될 수 있습니다.']) }}
       {{ macros.m_hr() }}
 
-      <!-- 제공자 선택 영역 (class="collapse" 복구) -->
+      <!-- 제공자 선택 영역 -->
       <div id="use_alive_m3u_div" class="collapse">
       {{ macros.setting_checkbox('KT', 'KT', value=arg['KT']) }}
       {{ macros.setting_checkbox('LG', 'LG', value=arg['LG']) }}
@@ -53,6 +49,49 @@
       {{ macros.m_hr() }}
       </div>
       
+      <!-- 커스텀 로고 개별 추가 UI 시작 -->
+      <div class="card mt-3 mb-3">
+        <div class="card-header"><strong>커스텀 로고 개별 추가</strong></div>
+        <div class="card-body">
+          <div class="ff-mini-note">
+            업로드한 로고 파일은 <code>{{ arg.get('custom_logo_asset_dir', '') }}</code> 에 안전하게 저장됩니다.
+          </div>
+          <div class="alert alert-info mt-3 mb-0">
+            <strong>저장 방식</strong><br>
+            파일은 myepg 플러그인 내부 폴더(file/logos)에 직접 저장됩니다.
+          </div>
+      
+          <div class="mt-4" style="max-width:760px;">
+            <div class="form-group">
+              <label>원본 채널명</label>
+              <input type="text" class="form-control" id="custom-logo-source-name" placeholder="예: CJ온스타일+">
+              <small class="form-text text-muted">매칭의 기준이 될 원본 채널명입니다.</small>
+            </div>
+      
+            <div class="form-group">
+              <label>표준 채널명 (선택)</label>
+              <input type="text" class="form-control" id="custom-logo-standard-name" placeholder="예: CJ온스타일플러스">
+            </div>
+      
+            <div class="form-group">
+              <label>AKA / 별칭 (선택)</label>
+              <input type="text" class="form-control" id="custom-logo-aka-name" placeholder="예: CJ 온스타일+">
+            </div>
+      
+            <div class="form-group">
+              <label>로고 이미지 파일</label>
+              <input type="file" class="form-control-file" id="custom-logo-file" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,image/*">
+            </div>
+      
+            <div class="d-flex align-items-center" style="gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="btn-custom-logo-upload">업로드 및 저장</button>
+              <span id="custom-logo-upload-result" class="text-muted" style="font-weight:bold;"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 커스텀 로고 개별 추가 UI 끝 -->
+
       {{ macros.setting_buttons([['delete_setting_file_btn', '삭제']], left='EPG2XML 설정 파일 삭제', desc=['file 폴더 삭제 ( Channel.json / epg2xml.json / xmltv.xml )'] ) }}
 
     {{ macros.m_tab_content_end() }}  
@@ -66,16 +105,13 @@
 
 <script type="text/javascript">
 $(document).ready(function(){
-  // 프레임워크 내장 함수 정상 호출 (자바스크립트 문법 적용)
   use_collapse("use_alive_m3u", true);
 });
 
-// 체크박스 상태 변경 시 메뉴 토글
 $('#use_alive_m3u').change(function() {
   use_collapse('use_alive_m3u', true);
 });
 
-// 설정 파일 삭제 버튼
 $("body").on('click', '#delete_setting_file_btn', function(e){
   e.preventDefault();
   globalSendCommand('delete_setting_file', null, null, null, function(ret){
@@ -83,12 +119,73 @@ $("body").on('click', '#delete_setting_file_btn', function(e){
   });
 });
 
-// EPG 다시 만들기 버튼
 $("body").on('click', '#make_epg_btn', function(e){
   e.preventDefault();
   globalSendCommand('make_epg', null, null, null, function(ret){
     $('#epg_updated_time').html(`만든 시간 : ${ret.updated_time} (크기: ${ret.file_size})`);
   });
 });
+
+// --- 커스텀 로고 업로드 자바스크립트 로직 ---
+(function() {
+  var sourceEl = document.getElementById('custom-logo-source-name');
+  var standardEl = document.getElementById('custom-logo-standard-name');
+  var akaEl = document.getElementById('custom-logo-aka-name');
+  var fileEl = document.getElementById('custom-logo-file');
+  var resultEl = document.getElementById('custom-logo-upload-result');
+  var btn = document.getElementById('btn-custom-logo-upload');
+  if (!btn) return;
+
+  function setResult(msg, isError) {
+    if (!resultEl) return;
+    resultEl.textContent = msg || '';
+    resultEl.style.color = isError ? '#c0392b' : '#27ae60'; // 에러는 빨간색, 성공은 초록색
+  }
+
+  btn.addEventListener('click', function() {
+    var sourceName = (sourceEl && sourceEl.value || '').trim();
+    var standardName = (standardEl && standardEl.value || '').trim();
+    var akaName = (akaEl && akaEl.value || '').trim();
+    var file = fileEl && fileEl.files && fileEl.files[0];
+
+    if (!sourceName) {
+      setResult('원본 채널명을 입력하세요.', true);
+      return;
+    }
+    if (!file) {
+      setResult('업로드할 로고 파일을 선택하세요.', true);
+      return;
+    }
+
+    var formData = new FormData();
+    formData.append('source_channel_name', sourceName);
+    formData.append('standard_name', standardName);
+    formData.append('aka_name', akaName);
+    formData.append('logo_file', file);
+
+    setResult('업로드 중...', false);
+    
+    // myepg의 백엔드 주소로 정확히 POST 하도록 수정
+    fetch('/{{ arg["package_name"] }}/ajax/upload_custom_logo', {
+      method: 'POST',
+      body: formData
+    })
+    .then(function(resp) { return resp.json(); })
+    .then(function(data) {
+      if (data.ret !== 'success') {
+        setResult(data.msg || '업로드 실패', true);
+        return;
+      }
+      var parts = [data.msg || '저장 완료'];
+      if (data.standard_name) parts.push('표준채널: ' + data.standard_name);
+      if (data.stored_filename) parts.push('파일: ' + data.stored_filename);
+      setResult(parts.join(' / '), false);
+      if (fileEl) fileEl.value = ''; // 성공 후 파일 입력창 비우기
+    })
+    .catch(function(err) {
+      setResult('업로드 실패: ' + err, true);
+    });
+  });
+})();
 </script>
 {% endblock %}
