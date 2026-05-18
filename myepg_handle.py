@@ -225,15 +225,22 @@ class MYEPG:
                 display_names = [dn.text for dn in channel.findall('display-name') if dn.text]
                 for cname in display_names:
                     if cname in custom_logos:
+                        logo_url = custom_logos[cname].get('logo_url')
                         filename = custom_logos[cname].get('filename')
-                        if filename:
+                        final_url = ''
+                        
+                        # URL이 있으면 URL을 최우선으로, 없으면 로컬 파일 경로를 사용
+                        if logo_url:
+                            final_url = logo_url
+                        elif filename:
+                            final_url = ToolUtil.make_apikey_url(f"/{P.package_name}/api/logo?filename={filename}")
+                            
+                        if final_url:
                             icon = channel.find('icon')
                             if icon is None:
                                 icon = ET.SubElement(channel, 'icon')
                             
-                            # API를 통해 로고 이미지를 서비스할 수 있는 URL을 생성합니다.
-                            logo_url = ToolUtil.make_apikey_url(f"/{P.package_name}/api/logo?filename={filename}")
-                            icon.set('src', logo_url)
+                            icon.set('src', final_url)
                             changed = True
                             break
             
