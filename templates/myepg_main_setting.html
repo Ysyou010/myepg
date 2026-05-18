@@ -2,8 +2,8 @@
 {% block content %}
 
 {{ macros.m_button_group([['globalSettingSaveBtn', '설정 저장'], ['globalOneExecuteBtn', '1회 실행'], ['globalImmediatelyExecuteBtn', '즉시 실행']])}}
-<!-- 짤림 현상 방지를 위해 SJVA 기본 매크로인 m_row_start의 여백 값을 5에서 25로 넉넉하게 늘렸습니다. -->
-{{ macros.m_row_start('25') }}
+<!-- 원래 프레임워크 기본 여백인 5로 되돌려 레이아웃 깨짐을 방지합니다. -->
+{{ macros.m_row_start('5') }}
 {{ macros.m_row_end() }}
 
 <!-- 탭 구성: 설정, 로고 추가, 자동 -->
@@ -172,19 +172,24 @@ document.addEventListener("DOMContentLoaded", function() {
     use_collapse("use_alive_m3u", true);
   }
 
-  // --- 새로고침 시 탭 기억 기능 추가 ---
-  if (window.location.hash) {
-    var activeTab = document.querySelector("nav .nav-link[href='" + window.location.hash + "']");
+  // --- 새로고침 시 탭 기억 기능 (주소창 건드리지 않고 sessionStorage 사용) ---
+  var savedTab = sessionStorage.getItem('myepg_saved_tab');
+  if (savedTab) {
+    var activeTab = document.querySelector("nav .nav-link[href='" + savedTab + "']");
     if (activeTab) {
-      activeTab.click();
+      if (typeof $ !== 'undefined' && $(activeTab).tab) {
+        $(activeTab).tab('show');
+      } else {
+        activeTab.click();
+      }
     }
   }
 
-  // 사용자가 탭을 클릭할 때마다 주소창의 해시(hash)를 업데이트합니다.
+  // 사용자가 탭을 클릭할 때마다 조용히 임시 저장소에만 기록
   var navLinks = document.querySelectorAll("nav .nav-link");
   navLinks.forEach(function(link) {
     link.addEventListener("click", function() {
-      window.location.hash = this.getAttribute("href");
+      sessionStorage.setItem('myepg_saved_tab', this.getAttribute("href"));
     });
   });
 
@@ -239,7 +244,6 @@ document.body.addEventListener('click', function(e) {
       .then(function(resp) { return resp.json(); })
       .then(function(data) {
         if (data.ret === 'success') {
-          // 삭제 후 같은 탭 유지를 위해 해시값 보존 상태로 리로드
           window.location.reload(); 
         } else {
           alert('삭제 실패: ' + data.msg);
@@ -303,7 +307,6 @@ document.body.addEventListener('click', function(e) {
         setResult(data.msg || '저장 실패', true);
         return;
       }
-      // 성공하면 팝업 띄우고 같은 탭 유지를 위해 해시값 보존 상태로 리로드
       alert('등록 및 저장이 완료되었습니다.');
       window.location.reload();
     })
