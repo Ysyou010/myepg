@@ -171,22 +171,35 @@
 </div> <!-- pt-3 끝 -->
 
 <script type="text/javascript">
-$(document).ready(function(){
-  use_collapse("use_alive_m3u", true);
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof use_collapse === 'function') {
+    use_collapse("use_alive_m3u", true);
+  }
 
   // --- 새로고침 시 탭 기억 기능 추가 ---
   if (window.location.hash) {
-    $("nav .nav-link[href='" + window.location.hash + "']").tab('show');
+    var activeTab = document.querySelector("nav .nav-link[href='" + window.location.hash + "']");
+    if (activeTab) {
+      activeTab.click();
+    }
   }
-});
 
-// 사용자가 탭을 클릭할 때마다 주소창의 해시(hash)를 업데이트합니다.
-$("nav .nav-link").on("click", function() {
-  window.location.hash = $(this).attr("href");
-});
+  // 사용자가 탭을 클릭할 때마다 주소창의 해시(hash)를 업데이트합니다.
+  var navLinks = document.querySelectorAll("nav .nav-link");
+  navLinks.forEach(function(link) {
+    link.addEventListener("click", function() {
+      window.location.hash = this.getAttribute("href");
+    });
+  });
 
-$('#use_alive_m3u').change(function() {
-  use_collapse('use_alive_m3u', true);
+  var toggleM3u = document.getElementById('use_alive_m3u');
+  if (toggleM3u) {
+    toggleM3u.addEventListener('change', function() {
+      if (typeof use_collapse === 'function') {
+        use_collapse('use_alive_m3u', true);
+      }
+    });
+  }
 });
 
 // 공통 클릭 이벤트 델리게이션
