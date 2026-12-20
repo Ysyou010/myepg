@@ -268,9 +268,20 @@ class MYEPG:
             
             if cls.check_channels(channel_json_path):
                 cls.set_my_channels(epg2xml_json_path, channel_json_path)
-                delete_file(xmltv_xml_path)
-                cls.make_xmltv(epg2xml_json_path, channel_json_path, xmltv_xml_path)                
-                cls.apply_custom_logos(xmltv_xml_path)
+                # 임시 파일에 먼저 만들고, 정상일 때만 기존 xmltv.xml을 교체한다.
+                # (제공처 하나가 실패해 결과가 비면 이전 EPG를 그대로 유지)
+                tmp_xml_path = xmltv_xml_path + '.tmp'
+                delete_file(tmp_xml_path)
+                cls.make_xmltv(epg2xml_json_path, channel_json_path, tmp_xml_path)
+                ok, reason = cls.validate_xmltv(tmp_xml_path)
+                if ok:
+                    cls.apply_custom_logos(tmp_xml_path)
+                    os.replace(tmp_xml_path, xmltv_xml_path)
+                    ModelSetting.set('epg_updated_time', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+                    logger.info(f'xmltv.xml updated: {reason}')
+                else:
+                    delete_file(tmp_xml_path)
+                    logger.error(f'새 EPG가 비정상이라 기존 xmltv.xml을 유지합니다: {reason}')
             else:
                 logger.error('No channel.json file')
 
@@ -422,6 +433,24 @@ class MYEPG:
             for line in proc.stderr:
                 print_log(line)
 
-            ModelSetting.set('epg_updated_time', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
-
         logger.info('make_xmltv() end')
+
+
+    @classmethod
+    def validate_xmltv(cls, xml_path, min_programmes=1):
+        """만들어진 xmltv 파일이 XML로 읽히고 프로그램이 들어 있는지 확인한다."""
+        try:
+            if not os.path.exists(xml_path) or os.path.getsize(xml_path) == 0:
+                return False, 'empty file'
+            channels = programmes = 0
+            for _, elem in ET.iterparse(xml_path, events=('end',)):
+                if elem.tag == 'channel':
+                    channels += 1
+                elif elem.tag == 'programme':
+                    programmes += 1
+                    elem.clear()
+            if programmes < min_programmes:
+                return False, f'channels={channels} programmes={programmes}'
+            return True, f'channels={channels} programmes={programmes}'
+        except Exception as e:
+            return False, f'invalid xml: {e}'
