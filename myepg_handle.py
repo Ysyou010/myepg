@@ -362,6 +362,50 @@ class MYEPG:
                             epg2xml_json[p]['MY_CHANNELS'].append(channel)
                             m3u_channels.remove(matched)
 
+                # 3차: 설정의 'EPG 채널명 매핑' (m3u 채널명 = EPG 채널명)
+                name_map = {}
+                for line in str(ModelSetting.get('channel_name_map') or '').splitlines():
+                    line = line.strip()
+                    if not line or line.startswith('#') or '=' not in line:
+                        continue
+                    src, dst = [x.strip() for x in line.split('=', 1)]
+                    if src and dst:
+                        name_map[norm(src)] = dst
+                for m3u_name in list(m3u_channels):
+                    target = name_map.get(norm(m3u_name))
+                    if not target:
+                        continue
+                    found = None
+                    for p in current_priority:
+                        if p not in channel_json: continue
+                        found = next((c for c in channel_json[p]['CHANNELS'] if norm(c['Name']) == norm(target)), None)
+                        if found:
+                            break
+                    if found:
+                        epg2xml_json[p]['MY_CHANNELS'].append(dict(found, Name=m3u_name))
+                        m3u_channels.remove(m3u_name)
+                        logger.info(f'채널명 매핑: {m3u_name} -> [{p}] {found["Name"]} ({found["ServiceId"]})')
+                    else:
+                        logger.warning(f'채널명 매핑 대상을 찾지 못함: {m3u_name} -> {target}')
+
+                # 로고가 없는 채널(NAVER 등)은 다른 제공자의 같은 이름 채널 로고를 사용
+                icon_index = {}
+                for p in list(current_priority) + [k for k in channel_json if k not in current_priority]:
+                    for c in (channel_json.get(p) or {}).get('CHANNELS', []):
+                        if c.get('Icon_url'):
+                            icon_index.setdefault(norm(c['Name']), c['Icon_url'])
+                filled = 0
+                for p in providers:
+                    my = epg2xml_json.get(p, {}).get('MY_CHANNELS') or []
+                    for i, c in enumerate(my):
+                        if not c.get('Icon_url'):
+                            icon = icon_index.get(norm(c.get('Name')))
+                            if icon:
+                                my[i] = dict(c, Icon_url=icon)
+                                filled += 1
+                if filled:
+                    logger.info(f'다른 제공자 로고로 채운 채널 수 : {filled}')
+
                 logger.info(f'EPG 정보 없는 채널 : {m3u_channels}')
 
 

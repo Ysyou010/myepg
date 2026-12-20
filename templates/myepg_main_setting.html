@@ -39,6 +39,7 @@
       ]) }}
       {{ macros.setting_input_text('alive_m3uall_url', 'ALive m3uall url', value=arg['alive_m3uall_url']) }}
       {{ macros.setting_input_text('custom_priority', 'EPG 매칭 우선순위', value=arg['custom_priority'], desc=['원하시는 EPG 제공자 탐색 순서를 쉼표(,)로 구분하여 입력하세요.', '입력 예시: KT, LG, SK, WAVVE, TVING, SPOTV, DAUM, NAVER']) }}
+      {{ macros.setting_input_textarea('channel_name_map', 'EPG 채널명 매핑', value=arg.get('channel_name_map', ''), row=4, desc=['m3u 채널명과 EPG 제공자의 채널명이 다를 때 한 줄에 하나씩 입력합니다. (ALive m3uall 사용 시)', '형식: m3u 채널명 = EPG 채널명 (대소문자·공백은 무시, # 으로 시작하면 주석)', '예: SPOTV Golf&Health = SPOTV Golf+']) }}
       {{ macros.setting_input_text('epg_fetch_limit', 'EPG 수집 기간 (일)', value=arg['epg_fetch_limit'], desc=['EPG 정보를 며칠 치 가져올지 일(Day) 단위로 설정합니다.', '기본값은 2이며, 값을 너무 크게(예: 7 이상) 설정하면 생성 속도가 매우 느려지거나 서버에서 차단될 수 있습니다.']) }}
       {{ macros.m_hr() }}
 

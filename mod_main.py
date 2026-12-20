@@ -36,6 +36,7 @@ class ModuleMain(PluginModuleBase):
             'alive_m3uall_url': ToolUtil.make_apikey_url(f"/alive/api/m3uall"),
             'custom_priority': 'WAVVE, TVING, SPOTV, KT, LG, SK, DAUM, NAVER',
             'epg_fetch_limit': '2',
+            'channel_name_map': 'SPOTV Golf&Health = SPOTV Golf+',
         }
 
     def process_menu(self, sub, req):
