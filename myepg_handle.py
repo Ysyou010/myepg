@@ -341,14 +341,26 @@ class MYEPG:
                 m3u_channels = list(dict.fromkeys(m3u_channels))   
 
                 current_priority = cls.get_priority()
-                for p in current_priority:
-                    if p not in channel_json: continue 
-                    
-                    for channel in channel_json[p]['CHANNELS']:
-                        for channel_name in m3u_channels:
-                            if channel['Name'] == channel_name:
-                                epg2xml_json[p]['MY_CHANNELS'].append(channel)
-                                m3u_channels.remove(channel_name)
+
+                def norm(name):
+                    # 대소문자·공백 차이 무시 (예: 'SPOTV Prime' == 'SPOTV PRIME')
+                    return re.sub(r'\s+', '', str(name or '')).lower()
+
+                # 1차: 이름이 정확히 같은 채널, 2차: 대소문자·공백만 다른 채널
+                for loose in (False, True):
+                    for p in current_priority:
+                        if p not in channel_json: continue
+                        for channel in channel_json[p]['CHANNELS']:
+                            key = norm(channel['Name']) if loose else channel['Name']
+                            matched = next((n for n in m3u_channels if (norm(n) if loose else n) == key), None)
+                            if matched is None:
+                                continue
+                            if loose and matched != channel['Name']:
+                                # EPG display-name이 m3u 채널명과 같아야 앱이 연결하므로 m3u 이름을 사용
+                                channel = dict(channel, Name=matched)
+                                logger.info(f'채널명 대소문자/공백 보정 매칭: {matched} -> [{p}] {channel["ServiceId"]}')
+                            epg2xml_json[p]['MY_CHANNELS'].append(channel)
+                            m3u_channels.remove(matched)
 
                 logger.info(f'EPG 정보 없는 채널 : {m3u_channels}')
 
