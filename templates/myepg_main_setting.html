@@ -63,7 +63,7 @@
     <!-- ================= 2. 로고 추가 탭 ================= -->
     {{ macros.m_tab_content_start('logo_add', false) }}
       <div class="card mt-3 mb-3">
-        <div class="card-header"><strong>커스텀 로고 개별 추가</strong></div>
+        <div class="card-header"><strong id="custom-logo-form-title">커스텀 로고 개별 추가</strong></div>
         <div class="card-body">
           <div class="ff-mini-note">
             파일을 직접 업로드하거나 인터넷의 로고 주소(URL)를 입력하여 EPG에 반영할 수 있습니다.
@@ -73,7 +73,8 @@
             직접 업로드한 파일은 <code>{{ arg.get('custom_logo_asset_dir', '') }}</code> 에 안전하게 저장되며, 주소(URL)를 입력한 경우엔 파일 저장 없이 주소만 기록하여 EPG 생성 시 바로 사용합니다. 등록 후 '설정' 탭에서 [다시 만들기]를 실행해야 EPG에 최종 반영됩니다.
           </div>
       
-          <div class="mt-4" style="max-width:760px;">
+          <div class="mt-4" style="max-width:760px;" id="custom-logo-form">
+            <input type="hidden" id="custom-logo-original-name" value="">
             <div class="form-group">
               <label>원본 채널명</label>
               <input type="text" class="form-control" id="custom-logo-source-name" placeholder="예: CJ온스타일+">
@@ -95,10 +96,12 @@
               <label>로고 이미지 파일 (선택)</label>
               <input type="file" class="form-control-file" id="custom-logo-file" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,image/*">
               <small class="form-text text-muted">주소(URL)를 입력하지 않은 경우에만 파일을 선택하여 업로드합니다.</small>
+              <small class="form-text text-info" id="custom-logo-current-file" style="display:none;"></small>
             </div>
       
             <div class="d-flex align-items-center" style="gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-primary" id="btn-custom-logo-upload">등록 및 저장</button>
+              <button type="button" class="btn btn-outline-secondary" id="btn-custom-logo-cancel" style="display:none;">수정 취소</button>
               <span id="custom-logo-upload-result" class="text-muted" style="font-weight:bold; margin-left:10px;"></span>
             </div>
           </div>
@@ -140,6 +143,7 @@
                     {% endif %}
                   </td>
                   <td class="align-middle">
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-edit-logo" data-cname="{{ cname }}" data-standard="{{ info.get('standard_name', '') }}" data-url="{{ info.get('logo_url', '') }}" data-filename="{{ info.get('filename', '') }}">수정</button>
                     <button type="button" class="btn btn-sm btn-outline-danger btn-delete-logo" data-cname="{{ cname }}">삭제</button>
                   </td>
                 </tr>
@@ -228,6 +232,45 @@ $("body").on('click', '.btn-delete-logo', function(e){
   }
 });
 
+// 커스텀 로고 수정 모드
+function setLogoEditMode(info) {
+  var editing = !!info;
+  $('#custom-logo-original-name').val(editing ? info.cname : '');
+  $('#custom-logo-source-name').val(editing ? info.cname : '');
+  $('#custom-logo-standard-name').val(editing ? (info.standard || '') : '');
+  $('#custom-logo-url').val(editing ? (info.url || '') : '');
+  $('#custom-logo-file').val('');
+  $('#custom-logo-upload-result').text('');
+  $('#custom-logo-form-title').text(editing ? '커스텀 로고 수정 : ' + info.cname : '커스텀 로고 개별 추가');
+  $('#btn-custom-logo-upload').text(editing ? '수정 저장' : '등록 및 저장');
+  $('#btn-custom-logo-cancel').toggle(editing);
+  var $cur = $('#custom-logo-current-file');
+  if (editing && info.filename) {
+    $cur.text('현재 파일: ' + info.filename + ' (새 파일을 고르지 않으면 그대로 사용합니다. URL을 입력하면 URL이 우선합니다.)').show();
+  } else {
+    $cur.text('').hide();
+  }
+}
+
+$("body").on('click', '.btn-edit-logo', function(e){
+  e.preventDefault();
+  var $b = $(this);
+  setLogoEditMode({
+    cname: String($b.attr('data-cname') || ''),
+    standard: String($b.attr('data-standard') || ''),
+    url: String($b.attr('data-url') || ''),
+    filename: String($b.attr('data-filename') || '')
+  });
+  var top = $('#custom-logo-form').closest('.card').offset();
+  if (top) window.scrollTo({top: Math.max(0, top.top - 70), behavior: 'smooth'});
+  $('#custom-logo-source-name').focus();
+});
+
+$("body").on('click', '#btn-custom-logo-cancel', function(e){
+  e.preventDefault();
+  setLogoEditMode(null);
+});
+
 // 커스텀 로고 업로드 로직
 $("body").on('click', '#btn-custom-logo-upload', function(e){
   e.preventDefault();
@@ -248,7 +291,9 @@ $("body").on('click', '#btn-custom-logo-upload', function(e){
     setResult('원본 채널명을 입력하세요.', true);
     return;
   }
-  if (!file && !logoUrl) {
+  var originalName = $('#custom-logo-original-name').val();
+  var hasOldFile = $('#custom-logo-current-file').is(':visible');
+  if (!file && !logoUrl && !hasOldFile) {
     setResult('적용할 로고 주소(URL)를 입력하거나 파일을 선택하세요.', true);
     return;
   }
@@ -256,6 +301,9 @@ $("body").on('click', '#btn-custom-logo-upload', function(e){
   var formData = new FormData();
   formData.append('source_channel_name', sourceName);
   formData.append('standard_name', standardName);
+  if (originalName) {
+    formData.append('original_name', originalName);
+  }
   
   if (logoUrl) {
     formData.append('logo_url', logoUrl);
@@ -276,7 +324,7 @@ $("body").on('click', '#btn-custom-logo-upload', function(e){
       setResult(data.msg || '저장 실패', true);
       return;
     }
-    alert('등록 및 저장이 완료되었습니다.');
+    alert(originalName ? '수정이 완료되었습니다.' : '등록 및 저장이 완료되었습니다.');
     window.location.reload();
   })
   .catch(function(err) {

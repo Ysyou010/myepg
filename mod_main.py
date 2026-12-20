@@ -94,17 +94,37 @@ class ModuleMain(PluginModuleBase):
             if sub == 'upload_custom_logo':
                 source_name = req.form.get('source_channel_name', '').strip()
                 standard_name = req.form.get('standard_name', '').strip()
+                original_name = req.form.get('original_name', '').strip()  # 수정 모드일 때 기존 원본 채널명
                 logo_file = req.files.get('logo_file')
                 logo_url = req.form.get('logo_url', '').strip()
 
                 if not source_name:
                     return jsonify({'ret': 'error', 'msg': '원본 채널명은 필수입니다.'})
-                
-                if not logo_file and not logo_url:
+
+                logo_dir = os.path.join(os.path.dirname(__file__), 'file', 'logos')
+                logo_db_path = os.path.join(os.path.dirname(__file__), 'file', 'custom_logos.json')
+                db_data = {}
+                if os.path.exists(logo_db_path):
+                    try:
+                        with open(logo_db_path, 'r', encoding='utf-8') as f:
+                            db_data = json.load(f)
+                    except Exception:
+                        pass
+
+                existing = {}
+                if original_name:
+                    if original_name not in db_data:
+                        return jsonify({'ret': 'error', 'msg': '수정할 로고를 찾을 수 없습니다. 새로고침 후 다시 시도하세요.'})
+                    existing = db_data[original_name]
+                    if source_name != original_name and source_name in db_data:
+                        return jsonify({'ret': 'error', 'msg': f'[{source_name}] 로고가 이미 있습니다. 다른 원본 채널명을 입력하세요.'})
+
+                old_filename = existing.get('filename')
+                if not logo_file and not logo_url and not old_filename:
                     return jsonify({'ret': 'error', 'msg': '로고 파일이나 URL 중 하나는 입력해야 합니다.'})
 
                 filename = None
-                
+
                 # 파일이 업로드된 경우 처리
                 if logo_file:
                     ext = os.path.splitext(logo_file.filename)[1].lower()
@@ -117,43 +137,45 @@ class ModuleMain(PluginModuleBase):
                     if len(file_data) > CUSTOM_LOGO_MAX_BYTES:
                         return jsonify({'ret': 'error', 'msg': '로고 파일은 5MB 이하만 업로드할 수 있습니다.'})
 
-                    logo_dir = os.path.join(os.path.dirname(__file__), 'file', 'logos')
                     os.makedirs(logo_dir, exist_ok=True)
-                    
                     safe_name = "".join([c for c in source_name if c.isalnum() or c in [' ', '_']]).replace(" ", "_")
                     filename = f"{safe_name}{ext}"
-                    filepath = os.path.join(logo_dir, filename)
-
-                    with open(filepath, 'wb') as f:
+                    with open(os.path.join(logo_dir, filename), 'wb') as f:
                         f.write(file_data)
+                elif old_filename and not logo_url:
+                    # 수정 시 새 파일도 URL도 없으면 기존 파일 유지
+                    filename = old_filename
 
-                # JSON 장부 기록 처리
-                logo_db_path = os.path.join(os.path.dirname(__file__), 'file', 'custom_logos.json')
-                db_data = {}
-                if os.path.exists(logo_db_path):
-                    try:
-                        with open(logo_db_path, 'r', encoding='utf-8') as f:
-                            db_data = json.load(f)
-                    except:
-                        pass
-                
                 # 저장할 데이터 조립
                 entry_data = {
                     'standard_name': standard_name,
                     'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 }
-                
                 if logo_url:
                     entry_data['logo_url'] = logo_url
                 if filename:
                     entry_data['filename'] = filename
-                    
-                db_data[source_name] = entry_data
-                
+
+                if original_name and original_name != source_name:
+                    # 이름이 바뀌어도 목록 순서는 그대로 유지
+                    db_data = {(source_name if k == original_name else k): (entry_data if k == original_name else v) for k, v in db_data.items()}
+                else:
+                    db_data[source_name] = entry_data
+
                 with open(logo_db_path, 'w', encoding='utf-8') as f:
                     json.dump(db_data, f, ensure_ascii=False, indent=2)
 
-                return jsonify({'ret': 'success', 'msg': '로고 등록 완료'})
+                # 더 이상 쓰지 않는 기존 로고 파일 정리
+                if old_filename and old_filename != filename:
+                    still_used = any(v.get('filename') == old_filename for v in db_data.values())
+                    old_path = os.path.join(logo_dir, old_filename)
+                    if not still_used and os.path.exists(old_path):
+                        try:
+                            os.remove(old_path)
+                        except Exception as e:
+                            logger.warning(f"Failed to delete old logo image: {str(e)}")
+
+                return jsonify({'ret': 'success', 'msg': '로고 수정 완료' if original_name else '로고 등록 완료'})
 
             elif sub == 'delete_custom_logo':
                 channel_name = req.form.get('channel_name', '').strip()
