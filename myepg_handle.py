@@ -331,8 +331,10 @@ class MYEPG:
                     else:
                         epg2xml_json[provider]['MY_CHANNELS'] =[]
             else:
-                for provider in providers:
-                    epg2xml_json[provider]['MY_CHANNELS'] = []
+                # 우선순위에 KBS/MBC/SBS 등을 넣어도 실행마다 중복으로 쌓이지 않도록 모든 제공자 초기화
+                for provider, section in epg2xml_json.items():
+                    if isinstance(section, dict) and 'MY_CHANNELS' in section:
+                        section['MY_CHANNELS'] = []
                     
                 url = ModelSetting.get('alive_m3uall_url').strip()
                 m3u_channels = []
@@ -395,8 +397,8 @@ class MYEPG:
                         if c.get('Icon_url'):
                             icon_index.setdefault(norm(c['Name']), c['Icon_url'])
                 filled = 0
-                for p in providers:
-                    my = epg2xml_json.get(p, {}).get('MY_CHANNELS') or []
+                for p, section in epg2xml_json.items():
+                    my = (section.get('MY_CHANNELS') if isinstance(section, dict) else None) or []
                     for i, c in enumerate(my):
                         if not c.get('Icon_url'):
                             icon = icon_index.get(norm(c.get('Name')))
