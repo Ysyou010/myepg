@@ -276,6 +276,7 @@ class MYEPG:
                 ok, reason = cls.validate_xmltv(tmp_xml_path)
                 if ok:
                     cls.apply_custom_logos(tmp_xml_path)
+                    cls.merge_samsung_tvplus(tmp_xml_path)
                     os.replace(tmp_xml_path, xmltv_xml_path)
                     ModelSetting.set('epg_updated_time', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
                     logger.info(f'xmltv.xml updated: {reason}')
@@ -481,6 +482,91 @@ class MYEPG:
 
         P.logger.info('update_channels() end')
 
+
+    SAMSUNG_TVPLUS_EPG_URL = 'https://i.mjh.nz/SamsungTVPlus/kr.xml.gz'
+
+    @classmethod
+    def get_samsung_tvplus_channels(cls):
+        """alive.yaml의 fix_url 중 키가 sstv_<채널ID> 인 채널을 {채널ID: 채널명} 으로 돌려준다."""
+        path_data = getattr(FRAMEWORK, 'path_data', None) or '/data'
+        alive_yaml = os.path.join(path_data, 'db', 'alive.yaml')
+        if not os.path.exists(alive_yaml):
+            return {}
+        with open(alive_yaml, 'r', encoding='utf-8') as fp:
+            prefs = yaml.load(fp, Loader=Loader) or {}
+        fix_url = (prefs.get('channel_source') or {}).get('fix_url') or {}
+        ret = {}
+        for key, value in fix_url.items():
+            if not str(key).startswith('sstv_') or not isinstance(value, dict):
+                continue
+            if not value.get('use', True) or not value.get('name'):
+                continue
+            ret[str(key)[len('sstv_'):]] = value['name']
+        return ret
+
+    @classmethod
+    def merge_samsung_tvplus(cls, xml_path):
+        """삼성 TV 플러스 공개 EPG에서 alive에 등록한 채널만 골라 xmltv에 덧붙인다.
+        채널 id와 display-name은 alive 채널명(예: 'YTN (TV+)')으로 바꿔 m3u와 맞춘다.
+        실패해도 기존 EPG는 그대로 둔다."""
+        try:
+            channels = cls.get_samsung_tvplus_channels()
+            if not channels:
+                return
+            logger.info(f'merge_samsung_tvplus() start: {len(channels)} channels')
+            import gzip
+            res = requests.get(cls.SAMSUNG_TVPLUS_EPG_URL, timeout=60)
+            res.raise_for_status()
+            data = res.content
+            if data[:2] == b'\x1f\x8b':
+                data = gzip.decompress(data)
+            src = ET.fromstring(data)
+
+            tree = ET.parse(xml_path)
+            root = tree.getroot()
+            existing = {c.get('id') for c in root.findall('channel')}
+            for c in root.findall('channel'):
+                existing.update(dn.text for dn in c.findall('display-name') if dn.text)
+
+            added = {}
+            new_channels = []
+            for c in src.findall('channel'):
+                cid = c.get('id')
+                name = channels.get(cid)
+                if not name or name in existing:
+                    continue
+                ch = ET.Element('channel', {'id': name})
+                ET.SubElement(ch, 'display-name').text = name
+                icon = c.find('icon')
+                if icon is not None and icon.get('src'):
+                    ET.SubElement(ch, 'icon', {'src': icon.get('src')})
+                new_channels.append(ch)
+                added[cid] = name
+            if not added:
+                logger.info('merge_samsung_tvplus() nothing to add')
+                return
+
+            # channel 요소는 programme 요소보다 앞에 있어야 한다.
+            children = list(root)
+            pos = next((i for i, e in enumerate(children) if e.tag == 'programme'), len(children))
+            for i, ch in enumerate(new_channels):
+                root.insert(pos + i, ch)
+
+            programmes = 0
+            for p in src.findall('programme'):
+                name = added.get(p.get('channel'))
+                if not name:
+                    continue
+                p.set('channel', name)
+                p.tail = None
+                root.append(p)
+                programmes += 1
+
+            ET.indent(tree, space='  ')
+            tree.write(xml_path, encoding='UTF-8', xml_declaration=True)
+            logger.info(f'merge_samsung_tvplus() end: channels={len(added)} programmes={programmes}')
+        except Exception as e:
+            logger.exception(f'Exception in merge_samsung_tvplus: {str(e)}')
 
     @classmethod
     def make_xmltv(cls, epg2xml_path, channel_path, xml_path):
